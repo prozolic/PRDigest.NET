@@ -24,8 +24,8 @@ Claude Sonnet 5.5
 
 ### System environment
 
-- .NET 10
-- C# 14
+- .NET 11
+- C# 15
 
 ### Dependencies
 
@@ -48,7 +48,7 @@ https://prozolic.github.io/PRDigest.NET/feed.xml
 
 #### Markdig
 
-- Version: 1.4.0
+- Version: 1.5.1
 - URL: https://github.com/xoofx/markdig
 - Copyright (c) 2018-2019, Alexandre Mutel
 - Licensed under the [BSD 2-Clause License](https://github.com/xoofx/markdig/blob/main/license.txt)
@@ -62,7 +62,7 @@ https://prozolic.github.io/PRDigest.NET/feed.xml
 
 #### Anthropic SDK for C\#
 
-- Version: 12.54.1
+- Version: 13.3.0
 - URL: https://github.com/anthropics/anthropic-sdk-csharp
 - Copyright 2023 Anthropic, PBC.
 - Licensed under the [MIT License](https://github.com/anthropics/anthropic-sdk-csharp/blob/main/LICENSE)
