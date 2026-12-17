@@ -286,7 +286,7 @@ internal static class HtmlGenerator
             title: $"Pull Request on {year}年{month}月{day}日",
             subTitle: "dotnet/runtimeにマージされたPull RequestをAIで日本語要約", 
             content: content,
-            viewScript: GenerateViewScript(), 
+            viewScript: GenerateViewScript() + GenerateTableScrollScript(contentHtml),
             floatingTocHtml: floatingTocHtml,
             floatingTocScript: GenerateFloatingTocScript());
     }
@@ -932,13 +932,14 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         var floatingTocHtml = GenerateMonthlyFloatingTocHtml(month, days);
+        var content = builder.ToStringAndClear();
 
         return GenerateTemplateHtml(
             pageKind: HtmlPageKind.Monthly,
             title: $"{year}年{month}月のダイジェスト",
             subTitle: "dotnet/runtimeにマージされたPull RequestをAIで日本語要約",
-            content: builder.ToStringAndClear(),
-            viewScript: GenerateScrollToTopHtml() + GenerateOverviewClampScript(),
+            content: content,
+            viewScript: GenerateScrollToTopHtml() + GenerateOverviewClampScript() + GenerateTableScrollScript(content),
             floatingTocHtml: floatingTocHtml,
             floatingTocScript: GenerateFloatingTocScript());
     }
@@ -1296,6 +1297,91 @@ document.addEventListener('click', function(e) {
 """;
     }
 
+    // Markdown tables sit in <div class="table-scroll"> (ScrollableTableExtension). Only a page that
+    // has one gets the script.
+    private static string GenerateTableScrollScript(string contentHtml)
+    {
+        if (!contentHtml.Contains(ScrollableTableExtension.OpeningTag, StringComparison.Ordinal))
+            return "";
+
+        return """
+<script>
+(function() {
+  var boxes = document.querySelectorAll('.table-scroll');
+  if (!boxes.length) return;
+
+  function prOf(heading) {
+    var text = heading.textContent.trim();
+    var match = /^#\d+/.exec(text);
+    return match ? match[0] : text;
+  }
+
+  var found = [], perBase = new Map(), pr = null, section = null;
+  document.querySelectorAll('h2, h3, h4, .table-scroll').forEach(function(el) {
+    if (el.tagName === 'H2') { pr = null; section = null; return; }
+    if (el.tagName === 'H3') { pr = el; section = null; return; }
+    if (el.tagName === 'H4') { section = el; return; }
+    var card = el.closest('.month-pr');
+    var title = card && card.querySelector('.month-pr-title');
+    var parts = title ? [prOf(title)] : [pr && prOf(pr), section && section.textContent.trim()];
+    var base = parts.filter(Boolean).join(' ');
+    found.push([el, base]);
+    perBase.set(base, (perBase.get(base) || 0) + 1);
+  });
+  var names = new Map(), seen = new Map();
+  found.forEach(function(item) {
+    var base = item[1], n = (seen.get(base) || 0) + 1;
+    seen.set(base, n);
+    names.set(item[0], (base ? base + 'の' : '') + '表' + (perBase.get(base) > 1 ? n : '') + '（横にスクロールできます）');
+  });
+
+  var hints = new Map();
+  function update(box) {
+    var scrollable = box.scrollWidth - box.clientWidth > 1;
+    if (scrollable === hints.has(box)) return;
+    box.classList.toggle('is-scrollable', scrollable);
+    if (scrollable) {
+      box.tabIndex = 0;
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-label', names.get(box));
+
+      var hint = document.createElement('div');
+      hint.className = 'table-scroll-hint';
+      hint.setAttribute('aria-hidden', 'true');
+      hint.textContent = '表は横にスクロールできます';
+      box.parentNode.insertBefore(hint, box.nextSibling);
+      hints.set(box, hint);
+    } else {
+      box.removeAttribute('tabindex');
+      box.removeAttribute('role');
+      box.removeAttribute('aria-label');
+      hints.get(box).remove();
+      hints.delete(box);
+    }
+  }
+
+  boxes.forEach(update);
+  if (!('ResizeObserver' in window)) return;
+
+  var pending = new Set(), frame = 0;
+  var observer = new ResizeObserver(function(entries) {
+    entries.forEach(function(entry) { pending.add(entry.target.closest('.table-scroll')); });
+    if (frame) return;
+    frame = requestAnimationFrame(function() {
+      frame = 0;
+      pending.forEach(update);
+      pending.clear();
+    });
+  });
+  boxes.forEach(function(box) {
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+  });
+})();
+</script>
+""";
+    }
+
     public static string SanitizeLabelForPath(string label)
     {
         // Replace every character outside [A-Za-z0-9._-] with '-' so the label is safe as both a
@@ -1644,8 +1730,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // outputs/yyyy/MM/dd.html: markdown body (code/table/strong), view tabs, label groups, floating TOC.
     private const string DailyCss =
-        BaseCss + DayBreadcrumbCss + DetailsCss + MarkdownContentCss + TableCss + TableOfContentsCss +
-        ViewTabsCss + LabelGroupCss + LabelPrCountCss + LabelPrListCss + LabelPieCss +
+        BaseCss + DayBreadcrumbCss + DetailsCss + MarkdownContentCss + TableCss + DailyTableScrollCss +
+        TableOfContentsCss + ViewTabsCss + LabelGroupCss + LabelPrCountCss + LabelPrListCss + LabelPieCss +
         FloatingTocCss + ScrollToTopCss;
 
     // "ホーム › yyyy年MM月 › dd日" at the top of a daily page. The links look like a small line of
@@ -2163,7 +2249,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
 """;
 
-    // Inline code, code blocks, emphasis and label badges rendered from the summarized markdown.
+    // Inline code, code blocks, emphasis, label badges and the table scroll box rendered from the
+    // summarized markdown (daily pages and the monthly overviews).
     private const string MarkdownContentCss = """
     code {
       font-family: 'JetBrains Mono', 'Consolas', 'Monaco', 'Courier New', monospace;
@@ -2197,6 +2284,22 @@ document.addEventListener('DOMContentLoaded', function() {
       color: #1a1a1a;
     }
 
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    .table-scroll-hint {
+      margin: 4px 0 8px 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #6b7280;
+    }
+
+    .table-scroll:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 2px;
+    }
+
     @media (max-width: 768px) {
       code {
         word-break: break-all;
@@ -2228,6 +2331,24 @@ document.addEventListener('DOMContentLoaded', function() {
       pre {
         background: #111827;
         border-color: #374151;
+      }
+
+      .table-scroll-hint {
+        color: #9ca3af;
+      }
+
+      .table-scroll:focus-visible {
+        outline-color: #93c5fd;
+      }
+    }
+
+    @media print {
+      .table-scroll {
+        overflow: visible;
+      }
+
+      .table-scroll-hint {
+        display: none;
       }
     }
 
@@ -2271,6 +2392,40 @@ document.addEventListener('DOMContentLoaded', function() {
       td {
         border-color: #4b5563;
         color: #d1d5db;
+      }
+    }
+
+
+""";
+
+    // Daily pages only: spacing of the markdown tables in their .table-scroll box.
+    private const string DailyTableScrollCss = """
+    /* The table's own 16px margin moves to the box, so the scrollbar sits right under the table. */
+    .table-scroll {
+      margin: 16px 0;
+    }
+
+    .table-scroll > table {
+      margin: 0;
+    }
+
+    /* A scrolling table hands its bottom margin to the hint after it. Screen only: print hides the
+       hint, so there the table keeps its own margin. */
+    @media screen {
+      .table-scroll.is-scrollable {
+        margin-bottom: 0;
+      }
+    }
+
+    .table-scroll-hint {
+      margin-bottom: 16px;
+    }
+
+    /* Narrower cells let more tables fit a phone before they have to scroll. */
+    @media (max-width: 768px) {
+      .table-scroll th,
+      .table-scroll td {
+        padding: 8px 10px;
       }
     }
 
@@ -2911,6 +3066,14 @@ document.addEventListener('DOMContentLoaded', function() {
        that shows about 200 characters at that content width (14px text, full-width characters). */
     .month-pr-overview.clamped > :not(:first-child) {
       display: none;
+    }
+
+    /* An overview that opens with a table keeps that table visible while clamped, so the scroll
+       hint after it stays visible too. */
+    @media screen {
+      .month-pr-overview.clamped > .table-scroll:first-child + .table-scroll-hint {
+        display: block;
+      }
     }
 
     .month-pr-overview.clamped > p:first-child {
