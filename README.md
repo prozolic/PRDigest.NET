@@ -14,10 +14,11 @@ The application runs automatically via GitHub Actions every day at midnight (UTC
 
 ## AI Model
 
-Claude Sonnet 5.5
+Claude Sonnet 5.6
 
 ### Previous models
 
+- Claude Sonnet 5.5: used from October 9, 2026 to December 23, 2026
 - Claude Haiku 4.5: used from December 21, 2025 to October 8, 2026
 
 ## Development
@@ -48,7 +49,7 @@ https://prozolic.github.io/PRDigest.NET/feed.xml
 
 #### Markdig
 
-- Version: 1.5.1
+- Version: 1.8.0
 - URL: https://github.com/xoofx/markdig
 - Copyright (c) 2018-2019, Alexandre Mutel
 - Licensed under the [BSD 2-Clause License](https://github.com/xoofx/markdig/blob/main/license.txt)
@@ -62,7 +63,7 @@ https://prozolic.github.io/PRDigest.NET/feed.xml
 
 #### Anthropic SDK for C\#
 
-- Version: 13.3.0
+- Version: 13.25.0
 - URL: https://github.com/anthropics/anthropic-sdk-csharp
 - Copyright 2023 Anthropic, PBC.
 - Licensed under the [MIT License](https://github.com/anthropics/anthropic-sdk-csharp/blob/main/LICENSE)
