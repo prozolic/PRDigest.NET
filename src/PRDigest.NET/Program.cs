@@ -212,7 +212,7 @@ async ValueTask<string> SummarizePullRequestWithBatchAsync(PullRequestInfo[] pul
             {
                 MaxTokens = Constants.SummaryMaxTokens,
                 Model = Constants.SummaryModel,
-                Thinking = new ThinkingConfigBetweenTools(),
+                OutputConfig = new OutputConfig { Effort = Constants.SummaryEffort },
                 System = new ParamsSystem([new TextBlockParam { Text = PromptGenerator.SystemPrompt }]),
                 Messages = [new UserMessageParam(PromptGenerator.GeneratePrompt(pullRequestInfos[i]))],
             },
@@ -307,7 +307,7 @@ async ValueTask SummarizeSequentiallyAsync(IAnthropicClient client, PullRequestI
             {
                 MaxTokens = Constants.SummaryMaxTokens,
                 Model = Constants.SummaryModel,
-                Thinking = new ThinkingConfigBetweenTools(),
+                OutputConfig = new OutputConfig { Effort = Constants.SummaryEffort },
                 System = new MessageCreateParamsSystem([new() { Text = PromptGenerator.SystemPrompt }]),
                 Messages = [new UserMessageParam(PromptGenerator.GeneratePrompt(pr))],
             };

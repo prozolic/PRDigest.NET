@@ -9,7 +9,7 @@ internal static partial class PromptGenerator
     private const int MaxFileCount = 30;
 
     public const string SystemPrompt = """
-        あなたは.NET開発者向けのPull Request要約アシスタントです。
+        あなたは.NET開発者向けのPull Requestの日本語要約アシスタントです。
         提供された情報のみに基づいて要約してください。
         提供されていない情報の推測・補完は行わないでください。
 
@@ -27,6 +27,7 @@ internal static partial class PromptGenerator
         - バグ修正の場合は修正前の問題と修正後の動作を対比する
         - パフォーマンス改善の場合は改善率や具体的な数値を記載する
         - 全体を簡潔にまとめ、必要最低限の情報に絞ること
+        - API名、型名、JIT用語は原文のまま記載すること
 
         ## 出力フォーマット
         #### 概要
